@@ -1,0 +1,135 @@
+<html><head><meta charset=utf-8><title>Fork Invaders</title>
+<style>
+html,body{margin:0;height:100%;background:#000;display:flex;align-items:center;justify-content:center}
+canvas{background:#000;image-rendering:pixelated;width:100vmin;height:100vmin;touch-action:none}
+</style></head><body>
+<canvas id=c width=200 height=200></canvas>
+<script>
+let c=document.getElementById("c"),g=c.getContext("2d"),w=c.width,h=c.height;
+let s={x:w/2,y:h-22,v:3,dx:0},bs=[],as=[],dir=1,over=0,score=0,lvl=1,spd=0.3;
+let AC=window.AudioContext||window.webkitAudioContext,actx=null;
+function initAudio(){if(!AC)return;if(!actx)actx=new AC();if(actx.state==="suspended")actx.resume();}
+function snd(f){
+ if(!actx)return;
+ let t=actx.currentTime,o=actx.createOscillator(),m=actx.createGain();
+ o.frequency.value=f;o.type="square";o.connect(m);m.connect(actx.destination);
+ o.start(t);m.gain.setValueAtTime(0.3,t);
+ m.gain.exponentialRampToValueAtTime(0.0001,t+0.12);o.stop(t+0.13);
+}
+
+function resetAliens(){
+ as=[];spd=0.25+0.08*lvl;
+ let rows=3+((lvl-1)%3),cols=6;
+ for(let r=0;r<rows;r++)for(let col=0;col<cols;col++)
+  as.push({x:30+col*20,y:20+r*15,a:1});
+}
+resetAliens();
+function drawFork(){
+ let x=s.x,y=s.y;
+ g.fillStyle="#888";
+ g.fillRect(x-2,y,4,14);
+ g.fillRect(x-6,y-2,12,4);
+ g.fillRect(x-7,y-6,2,4);
+ g.fillRect(x-3,y-6,2,4);
+ g.fillRect(x+1,y-6,2,4);
+ g.fillRect(x+5,y-6,2,4);
+ g.fillStyle="#ccc";g.fillRect(x-1,y+14,2,4);
+}
+function drawLogo(a){
+ g.strokeStyle="#0af";g.lineWidth=1;
+ g.beginPath();g.arc(a.x,a.y,5,0,7);g.stroke();
+ for(let i=0;i<6;i++){
+  let t=i*Math.PI/3;
+  g.beginPath();
+  g.arc(a.x+4*Math.cos(t),a.y+4*Math.sin(t),1,0,7);g.stroke();
+ }
+}
+onkeydown=e=>{
+ initAudio();
+ if(e.key=="ArrowLeft")s.dx=-s.v;
+ if(e.key=="ArrowRight")s.dx=s.v;
+ if(e.key==" "&&!over){bs.push({x:s.x,y:s.y-10});snd(650);}
+ if(over&&e.key=="Enter")location.reload();
+};
+onkeyup=e=>{if(e.key=="ArrowLeft"||e.key=="ArrowRight")s.dx=0;};
+
+// touch controls
+c.addEventListener("touchstart", e => {
+  initAudio();
+  tMoved = false;
+  const t = e.touches[0];
+  touchStartX = t.clientX;
+  touchStartY = t.clientY;
+  e.preventDefault();
+}, { passive: false });
+
+c.addEventListener("touchmove", e => {
+  const t = e.touches[0], r = c.getBoundingClientRect();
+  const x = (t.clientX - r.left) / r.width * w;
+  s.x = Math.max(10, Math.min(w - 10, x));
+
+  // Only mark as "moved" if we actually moved enough
+  const dx = t.clientX - touchStartX;
+  const dy = t.clientY - touchStartY;
+  if (dx*dx + dy*dy > MOVE_THRESHOLD * MOVE_THRESHOLD) {
+    tMoved = true;
+  }
+
+  e.preventDefault();
+}, { passive: false });
+
+c.addEventListener("touchend", e => {
+  e.preventDefault();
+  if (over) {
+    location.reload();
+    return;
+  }
+  // If it was essentially a tap, shoot
+  if (!tMoved) {
+    bs.push({ x: s.x, y: s.y - 10 });
+    snd(650);
+  }
+}, { passive: false });
+
+function nextLevel(){lvl++;snd(900);resetAliens();}
+function loop(){
+ g.clearRect(0,0,w,h);
+ if(over){
+  g.fillStyle="#fff";g.font="10px monospace";
+  g.fillText("GAME OVER",55,85);
+  g.fillText("Score:"+score,60,105);
+  g.fillText("Level:"+lvl,60,120);
+  g.fillText("Tap/Enter to restart",20,140);
+  return;
+ }
+ s.x+=s.dx;if(s.x<10)s.x=10;if(s.x>w-10)s.x=w-10;
+ let edge=0,alive=0;
+ for(let a of as)if(a.a){
+  a.x+=spd*dir;
+  if(a.x<10||a.x>w-10)edge=1;
+  alive=1;
+ }
+ if(edge){
+  dir*=-1;
+  for(let a of as)if(a.a){
+   a.y+=6;if(a.y>h-25)over=1;
+  }
+ }
+ for(let b of bs)b.y-=3;
+ bs=bs.filter(b=>b.y>0);
+ for(let a of as)if(a.a)
+  for(let b of bs)
+   if(Math.abs(a.x-b.x)<6&&Math.abs(a.y-b.y)<6){
+    a.a=0;b.y=-99;score+=10;snd(350);
+   }
+ if(!alive)nextLevel();
+ g.fillStyle="#000";g.fillRect(0,0,w,h);
+ for(let a of as)if(a.a)drawLogo(a);
+ drawFork();
+ g.fillStyle="#0f0";for(let b of bs)g.fillRect(b.x,b.y,1,3);
+ g.fillStyle="#fff";g.font="8px monospace";
+ g.fillText("S:"+score,5,10);g.fillText("L:"+lvl,w-25,10);
+ requestAnimationFrame(loop);
+}
+loop();
+</script></body></html>
